@@ -1,0 +1,42 @@
+name: Build Boy Run APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Unzip Boy Run project
+        run: |
+          ZIP_FILE=$(ls *.zip | head -n 1)
+          unzip -o "$ZIP_FILE" -d project
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Boy Run APK
+        working-directory: project
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare APK file
+        run: cp project/app/build/outputs/apk/debug/app-debug.apk BoyRun.apk
+
+      - name: Upload BoyRun APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BoyRun-APK
+          path: BoyRun.apk
+          
