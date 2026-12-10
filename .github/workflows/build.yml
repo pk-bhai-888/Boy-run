@@ -2,7 +2,11 @@ name: Build Boy Run APK
 
 on:
   push:
+    branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -11,10 +15,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Unzip Boy Run project
+      - name: Unzip latest Boy Run project
         run: |
           ZIP_FILE=$(ls *.zip | head -n 1)
-          unzip -o "$ZIP_FILE" -d project
+          echo "Building from: $ZIP_FILE"
+          unzip -o "$ZIP_FILE" -d boyrun_src
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -27,16 +32,28 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Boy Run APK
-        working-directory: project
-        run: gradle assembleDebug --no-daemon
+      - name: Build Signed Release APK
+        working-directory: boyrun_src
+        run: gradle assembleRelease --no-daemon
 
-      - name: Prepare APK file
-        run: cp project/app/build/outputs/apk/debug/app-debug.apk BoyRun.apk
+      - name: Prepare APK & Version Tag
+        id: meta
+        run: |
+          cp boyrun_src/app/build/outputs/apk/release/app-release.apk BoyRun.apk
+          VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' boyrun_src/app/build.gradle.kts)
+          echo "version=$VER" >> $GITHUB_OUTPUT
 
-      - name: Upload BoyRun APK
+      - name: Upload BoyRun APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: BoyRun-APK
           path: BoyRun.apk
+
+      - name: Publish GitHub Release (Auto-Update)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: Boy Run v${{ steps.meta.outputs.version }}
+          body: "Boy Run v${{ steps.meta.outputs.version }} — Automatic signed release."
+          files: BoyRun.apk
           
